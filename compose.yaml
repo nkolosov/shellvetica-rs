@@ -19,7 +19,8 @@ services:
     image: shellvetica-rs:local
     ports:
       - "${SHELLVETICA_PORT:-8000}:8000"
-    command: ["python3", "-m", "http.server", "8000", "--bind", "0.0.0.0", "--directory", "/app"]
+    entrypoint: ["python3"]
+    command: ["-m", "http.server", "8000", "--bind", "0.0.0.0", "--directory", "/app"]
 
   # Full native + HarfBuzz acceptance test suite.
   test:
