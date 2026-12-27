@@ -2,7 +2,7 @@ name: Rust checks
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, 'feat/**']
   pull_request:
 
 jobs:
@@ -11,9 +11,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Install HarfBuzz reference CLI
+        run: sudo apt-get update && sudo apt-get install -y libharfbuzz-bin
+      - name: Record HarfBuzz reference version
+        run: hb-shape --version
       - name: Download original Shellvetica font for integration test
         run: curl -fL 'https://eieio.games/shellvetica/Shellvetica.ttf?v=7b4e6ae7' -o /tmp/Shellvetica.ttf
       - run: SHELLVETICA_FONT=/tmp/Shellvetica.ttf cargo test --all-targets
       - run: cargo check --features wasm
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo check --target wasm32-unknown-unknown --features wasm
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: latest
+      - name: Build browser package
+        run: wasm-pack build --target web --out-dir web/pkg -- --features wasm
+      - name: Upload runnable WebAssembly package
+        uses: actions/upload-artifact@v4
+        with:
+          name: shellvetica-web-wasm
+          path: web/pkg/
