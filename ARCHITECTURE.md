@@ -1,32 +1,37 @@
-# Architecture and fidelity boundary
+# Runtime architecture
 
-## What the original does
+## Core principle
 
-Shellvetica uses OpenType contextual substitutions (`calt` backed by GSUB lookups) as a finite-state machine. A text shaper applies ordered substitution passes to a glyph run. Invisible glyph IDs carry intermediate state. The original author described approximately 45k invisible glyphs, up to 20 passes, and roughly 14k active replacement rules in Chrome.
+Shellvetica is a font-based OS. The program is the OpenType layout data, not a collection of shell command handlers. The original page states that it is distributed as a font and uses TrueType shaping; it has no JavaScript command interpreter.
 
-## What this repository implements now
+## Execution pipeline
 
-- Stable `Glyph(u32)` identifiers, with Unicode scalar values for visible text and a reserved private range for internal state glyphs.
-- Ordered rewrite passes, contextual left/right matching, prioritized rules, and deterministic left-to-right consumption.
-- A hard cap of 20 passes and a per-pass rewrite budget.
-- A virtual filesystem and a starter shell adapter.
-- One Rust library shared by native CLI and WASM adapters.
+    complete session text
+          |
+          v
+    RustyBuzz Unicode buffer
+          |
+          v
+    OpenType feature selection (calt=1)
+          |
+          v
+    original GSUB lookup graph (font supplied by user)
+          |
+          v
+    shaped glyph IDs + names + clusters
+          |
+          +----> diagnostic trace (CLI / WASM)
+          |
+          +----> browser font rendering (visual terminal)
 
-## Deliberate gap
+## Why the whole session is shaped
 
-The shell adapter is currently a bootstrap convenience layer: it dispatches a small command set to virtual-FS operations. It does **not** yet compile every shell command into glyph opcodes and execute the whole OS solely through rewrite rules. Similarly, there is no binary OpenType GSUB writer and no imported copy of the original font's generated rules. Those are the two major remaining tasks before calling this a close behavioral port.
+OpenType contextual substitutions inspect glyphs before and after the current glyph. Shellvetica also keeps filesystem and shell state in the text/glyph stream. Commands are therefore not independent function calls: the whole text buffer is the machine's state and must be shaped together.
 
-## Next architectural milestone
+## Exactness boundary
 
-Replace `Shell::run_stage` dispatch with a compiler:
-
-```text
-shell text
-  -> lexical tokens
-  -> internal glyph opcodes + argument glyphs
-  -> generated transition rules
-  -> bounded rewrite passes
-  -> output glyphs + updated virtual-state glyphs
-```
-
-Then serialize the same rule graph into an OpenType GSUB table. The Rust rewrite engine should remain the reference implementation; HarfBuzz can be used in tests to compare shaping results against the generated font.
+- The original TTF bytes are passed directly to RustyBuzz. No manual transcription of the 9,773 calt lookups is performed.
+- The runtime enables calt explicitly.
+- Browser preview uses the same original font and browser's native shaping engine.
+- RustyBuzz aims to match HarfBuzz; exact output parity with every browser/platform is not assumed until differential tests are run.
+- Glyph names in the CLI are diagnostic identifiers, not decoded terminal text.
