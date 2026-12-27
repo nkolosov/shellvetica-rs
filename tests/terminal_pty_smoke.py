@@ -65,11 +65,11 @@ def run_in_pty(command, input_bytes):
 
 
 def assert_raster_rendered(output, expected_redraws):
-    redraws = output.count(b"\\x1b[2J\\x1b[H")
+    redraws = output.count(b"\x1b[2J\x1b[H")
     assert redraws == expected_redraws, (
         f"expected {expected_redraws} session redraws, got {redraws}"
     )
-    assert b"\\x1b[38;2;" in output, "ANSI true-colour foreground missing"
+    assert b"\x1b[38;2;" in output, "ANSI true-colour foreground missing"
     assert "▀".encode() in output, "half-block raster output missing"
     assert b"glyphs:" not in output, "TTY unexpectedly fell back to glyph trace"
 
@@ -83,20 +83,20 @@ def main():
 
     # Host-side REPL must not reserve command-like strings. They are both
     # appended to the same source buffer and passed through font shaping.
-    colon_q = run_in_pty(common, b"help\\n:q\\n\\x04")
+    colon_q = run_in_pty(common, b"help\n:q\n\x04")
     assert_raster_rendered(colon_q, expected_redraws=2)
 
-    colon_quit = run_in_pty(common, b"help\\n:quit\\n\\x04")
+    colon_quit = run_in_pty(common, b"help\n:quit\n\x04")
     assert_raster_rendered(colon_quit, expected_redraws=2)
 
     # Ctrl-D on an empty input line is the terminal transport's EOF signal.
-    eof = run_in_pty(common, b"help\\n\\x04")
+    eof = run_in_pty(common, b"help\n\x04")
     assert_raster_rendered(eof, expected_redraws=1)
 
     # Diagnostic mode follows the same font-owned command path.
-    traced = run_in_pty(common + ["--trace"], b"help\\nversion\\n:q\\n\\x04")
+    traced = run_in_pty(common + ["--trace"], b"help\nversion\n:q\n\x04")
     assert traced.count(b"glyphs:") == 3, "expected one trace per entered line"
-    assert b"\\x1b[38;2;" not in traced, "--trace unexpectedly rendered ANSI graphics"
+    assert b"\x1b[38;2;" not in traced, "--trace unexpectedly rendered ANSI graphics"
     assert b"invalid input:" not in traced, "single-line input was rejected"
 
     print(
