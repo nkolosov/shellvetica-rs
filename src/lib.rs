@@ -49,7 +49,9 @@ impl Session {
         }
         self.source.push_str("$ ");
         self.source.push_str(command);
-        self.source.push_str(" \\\\n");
+        self.source.push(' ');
+        self.source.push('\\');
+        self.source.push('\n');
         Ok(())
     }
 
@@ -195,7 +197,8 @@ mod tests {
         let mut session = Session::new();
         session.append_command("help").unwrap();
         session.append_command("version").unwrap();
-        assert_eq!(session.source(), "$ help \\\\n$ version \\\\n");
+        let expected = ["$ help ", " \\", "\n", "$ version ", " \\", "\n"].concat();
+        assert_eq!(session.source(), expected);
         assert!(!session.is_empty());
     }
 
