@@ -1,102 +1,70 @@
 # Shellvetica-RS
 
-A Rust implementation of the *computational model* behind Shellvetica: a bounded, ordered glyph-rewriting machine with a virtual Unix-like shell on top. It ships with a terminal CLI and a browser UI powered by the same Rust library compiled to WebAssembly.
+A Rust runtime for the original Shellvetica font operating system.
 
-> **Scope / fidelity note:** this is a faithful architectural prototype, not a byte-for-byte or feature-for-feature port of Nolen Royalty's original font. The original implementation is an OpenType `calt`/GSUB finite-state machine with tens of thousands of invisible glyphs and roughly fourteen thousand substitution rules. This repository implements the same core idea in an inspectable Rust rewrite engine, but does not yet include the original font's complete generated rule database or an OpenType font compiler.
+Shellvetica is not a conventional command interpreter. Its OS is encoded in the font's OpenType GSUB rules. The correct way to execute it is to shape the complete session with a HarfBuzz-compatible engine. This project uses RustyBuzz, a Rust implementation of HarfBuzz's shaping algorithm.
 
-## Architecture
+## Original font inspection
 
-```text
-CLI (src/main.rs) ─────┐
-                       ├── Rust core (src/lib.rs)
-Browser UI (web/) ─────┘      ├── Glyph stream (Unicode + private internal IDs)
-                              ├── Ordered contextual rewrite passes (max 20)
-                              ├── Rewrite limits / deterministic evaluation
-                              └── Virtual filesystem + shell command front-end
-```
+The user-provided original font was inspected:
 
-The rewrite engine is deliberately independent from the shell. A `RewriteProgram` contains ordered `RewritePass` values; each pass contains prioritized contextual `RewriteRule`s. Rules match left context + input + right context and replace the input with an output glyph sequence. Each pass is applied once, left-to-right, with a bounded rewrite count.
+| OpenType property | Value |
+|---|---:|
+| Glyphs | 44,467 |
+| GSUB lookups | 11,369 |
+| calt lookups | 9,773 |
+| ss01 lookups | 1 |
+| GSUB table size | 3,444,038 bytes |
 
-The shell adapter currently exposes a useful starter command set: `help`, `pwd`, `ls`, `cd`, `cat`, `echo`, `printf`, `grep`, `head`, `tail`, `wc`, `sort`, `cut`, `touch`, `mkdir`, `rm`, `chmod`, `export`, `whoami`, `uname`, `clear`, and `exit`. It supports simple pipelines (`|`) and output redirection (`>` / `>>`). All files live in an in-memory virtual filesystem.
+The GSUB program includes contextual/chaining contextual substitutions, single substitutions, multiple substitutions, ligatures, and reverse chaining substitutions. RustyBuzz interprets the original tables directly; the rules are not manually reimplemented.
+
+The font file is not committed here. Load the original font locally in the web UI or provide its path to the CLI. This avoids silently redistributing font assets. The official download page provides the font and its license.
 
 ## Requirements
 
-- Rust stable (edition 2021)
-- For WASM: `wasm32-unknown-unknown` target and `wasm-pack`
+- Rust stable, edition 2021
+- For WebAssembly: wasm32-unknown-unknown and wasm-pack
+- Original Shellvetica TTF from https://eieio.games/shellvetica/
 
-## Run CLI
+## CLI
 
-```bash
-cargo run
-```
+    cargo run --release -- --font ./Shellvetica-1.ttf --interactive
 
-Examples:
+Enter commands without the dollar prompt. The REPL appends each command to the same session using Shellvetica's actual Enter convention (space + backslash) and reshapes the entire session after every command.
 
-```text
-$ help
-$ ls
-$ cat notes.txt | grep glyph
-$ cat data.csv | cut -d , -f 1 | sort
-$ echo hello > greeting.txt
-$ cat greeting.txt
-$ mkdir projects
-$ cd projects
-$ pwd
-```
+Shape a complete session:
 
-## Run tests
+    cargo run --release -- --font ./Shellvetica-1.ttf --session < session.txt
 
-```bash
-cargo test
-```
+Shape one string:
 
-## Build browser / WASM version
+    cargo run --release -- --font ./Shellvetica-1.ttf --text '$ help \'
 
-```bash
-rustup target add wasm32-unknown-unknown
-cargo install wasm-pack
-wasm-pack build --target web --features wasm --out-dir web/pkg
-```
+The CLI prints glyph names and IDs as a diagnostic trace. It does not pretend glyph names are equivalent to rendered terminal output.
 
-Then serve the repository root with any static HTTP server (ES modules and WASM generally should be served over HTTP, not `file://`):
+## Browser / WebAssembly
 
-```bash
-python3 -m http.server 8000
-```
+    rustup target add wasm32-unknown-unknown
+    cargo install wasm-pack
+    wasm-pack build --target web --features wasm --out-dir web/pkg
+    python3 -m http.server 8000
 
-Open `http://localhost:8000/web/`.
+Open http://localhost:8000/web/, load the original font, and enter a session. The preview uses the browser's native OpenType engine with the uploaded font; the trace is generated by Rust/WASM RustyBuzz.
 
-## Example: use the rewrite engine directly
+## Compatibility and limitations
 
-```rust
-use shellvetica::{encode, decode, RewritePass, RewriteProgram, RewriteRule};
+- Execution depends on the exact original font file. A different version can produce different behavior.
+- RustyBuzz is a Rust implementation of HarfBuzz, but exact parity with every browser/platform shaping configuration has not yet been established. Differential testing against Chrome remains necessary.
+- The CLI diagnostic trace lists glyph IDs/names; the browser preview provides the actual visual output.
+- The original interaction convention is "$ " + command, then " \" (space and backslash) to submit. A literal newline is not a substitute.
+- The font author warns that long sessions (over roughly 20 lines) can exhaust shaping-engine memory.
+- This is a runtime/port of the original font program, not a clean-room reimplementation of Unix semantics.
 
-let mut program = RewriteProgram::default();
-let mut pass = RewritePass::default();
-pass.rules.push(RewriteRule::new("hello", "world"));
-program.add_pass(pass)?;
-let output = program.execute(&encode("hello, font!"))?;
-assert_eq!(decode(&output), "world, font!");
-# Ok::<(), shellvetica::RewriteError>(())
-```
+## Tests
 
-## Important limitations in this first cut
-
-- The shell parser is intentionally small: no subshells, globbing, command substitution, heredocs, job control, or full POSIX quoting/escaping.
-- `chmod` models mode bits but does not yet enforce permissions on every filesystem operation.
-- The current `RewriteProgram` is a generic GSUB-inspired engine, not a parser/serializer for binary OpenType tables.
-- The browser front-end is a thin terminal UI; it does not execute JavaScript shell commands. All shell state and command execution are in Rust/WASM.
-- The initial demo rewrite rules are intentionally tiny. The shell's starter commands currently run through the virtual-shell adapter; next step is lowering the full command language into internal glyph opcodes and generated rewrite passes.
-
-## Roadmap toward a closer port
-
-1. Add a shell lexer/parser that lowers input into explicit internal glyph opcodes.
-2. Represent virtual filesystem state as glyph-encoded registers/tape, rather than a Rust `BTreeMap`.
-3. Generate command transitions as rewrite rules; prohibit direct command dispatch in the faithful execution path.
-4. Add OpenType GSUB writer and round-trip tests using HarfBuzz shaping as an oracle.
-5. Import/reconstruct the original font's rule corpus where licensing and source availability permit.
-6. Add differential tests against the browser demo for documented commands and edge cases.
+    cargo test
+    cargo check --features wasm
 
 ## License
 
-MIT for this Rust implementation. This does not relicense or include the original Shellvetica font or its glyph assets.
+The Rust runtime code is MIT-licensed. The Shellvetica font is not included. The official page distributes the font with a separate SIL Open Font License notice; consult that notice for the font's terms.
