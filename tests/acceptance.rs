@@ -1,4 +1,4 @@
-use shellvetica::{EngineError, Shellvetica};
+use shellvetica::{EngineError, Session, Shellvetica};
 use std::process::Command;
 
 #[test]
@@ -56,4 +56,13 @@ fn original_font_smoke_and_harfbuzz_differential_tests() {
         assert!(result.glyphs.iter().any(|g| g.outline.as_ref().is_some_and(|p| !p.is_empty())));
         compare_with_harfbuzz(&runtime, &path, source);
     }
+
+    // Exercise the same persistent command builder used by the interactive CLI.
+    let mut session = Session::new();
+    session.append_command("help").expect("append first command");
+    session.append_command("version").expect("append second command");
+    let shaped = session.shape(&runtime).expect("shape accumulated session");
+    assert_eq!(shaped.source, session.source());
+    assert_eq!(shaped.source, "$ help \\\n$ version \\\n");
+    compare_with_harfbuzz(&runtime, &path, session.source());
 }
