@@ -1,7 +1,7 @@
-use shellvetica::{Session, Shellvetica};
+use shellvetica::{terminal, Session, Shellvetica};
 use std::{
     env, fs,
-    io::{self, BufRead, Read, Write},
+    io::{self, BufRead, IsTerminal, Read, Write},
     process,
 };
 
@@ -11,7 +11,7 @@ fn usage() {
 
 USAGE:
   shellvetica --font /path/to/Shellvetica.ttf --interactive
-  shellvetica --font /path/to/Shellvetica.ttf --text '$ help \'
+  shellvetica --font /path/to/Shellvetica.ttf --text '$ help \\'
   shellvetica --font /path/to/Shellvetica.ttf --session < session.txt
 
 OPTIONS:
@@ -20,8 +20,10 @@ OPTIONS:
   --session          Read a complete session from stdin
   --interactive      Append commands to a persistent session (Ctrl-D to quit)
   --feature TAG=VAL  Enable/override an OpenType feature (repeatable)
+  --trace            Print glyph diagnostics instead of terminal graphics
   --help             Show this help
 
+Terminal rendering uses ANSI true-colour half-block characters.
 Shellvetica Enter convention: a space followed by backslash."#
     );
 }
@@ -31,6 +33,7 @@ fn main() {
     let mut text = None;
     let mut session = false;
     let mut interactive = false;
+    let mut trace = false;
     let mut features = Vec::new();
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -39,6 +42,7 @@ fn main() {
             "--text" | "-t" => text = args.next(),
             "--session" => session = true,
             "--interactive" | "-i" => interactive = true,
+            "--trace" => trace = true,
             "--feature" => match args.next() {
                 Some(v) => features.push(v),
                 None => {
@@ -82,25 +86,22 @@ fn main() {
         });
     }
     if let Some(source) = text {
-        emit(&engine, &source);
+        emit(&engine, &source, trace, false);
     } else if session {
         let mut source = String::new();
         io::stdin().read_to_string(&mut source).unwrap_or_else(|e| {
             eprintln!("stdin: {e}");
             process::exit(1);
         });
-        emit(&engine, &source);
+        emit(&engine, &source, trace, false);
     } else {
-        repl(&engine);
+        repl(&engine, trace);
     }
 }
 
-fn emit(engine: &Shellvetica, source: &str) {
+fn emit(engine: &Shellvetica, source: &str, trace: bool, clear: bool) {
     match engine.shape(source) {
-        Ok(result) => {
-            println!("glyphs: {}", result.glyph_count);
-            println!("{}", result.glyph_stream);
-        }
+        Ok(result) => display_result(&result, trace, clear),
         Err(e) => {
             eprintln!("shaping failed: {e}");
             process::exit(1);
@@ -108,7 +109,40 @@ fn emit(engine: &Shellvetica, source: &str) {
     }
 }
 
-fn repl(engine: &Shellvetica) {
+fn display_result(result: &shellvetica::ShapeResult, trace: bool, clear: bool) {
+    if !trace && io::stdout().is_terminal() {
+        let (columns, rows) = terminal_size::terminal_size()
+            .map(|(width, height)| (width.0 as u32, height.0 as u32))
+            .unwrap_or((80, 24));
+        match terminal::render(result, columns, rows.saturating_sub(2)) {
+            Ok(image) => {
+                if clear {
+                    print!("\x1b[2J\x1b[H");
+                }
+                print!("{image}");
+                println!(
+                    "\x1b[0m[{} glyphs | {}×{} terminal raster]",
+                    result.glyph_count,
+                    columns,
+                    rows.saturating_sub(2) * 2
+                );
+            }
+            Err(error) => {
+                eprintln!("terminal renderer failed ({error}); falling back to glyph trace");
+                print_trace(result);
+            }
+        }
+    } else {
+        print_trace(result);
+    }
+}
+
+fn print_trace(result: &shellvetica::ShapeResult) {
+    println!("glyphs: {}", result.glyph_count);
+    println!("{}", result.glyph_stream);
+}
+
+fn repl(engine: &Shellvetica, trace: bool) {
     let stdin = io::stdin();
     let mut session = Session::new();
     println!("Shellvetica-RS · original font execution mode");
@@ -132,10 +166,7 @@ fn repl(engine: &Shellvetica) {
             continue;
         }
         match session.shape(engine) {
-            Ok(result) => {
-                println!("[{} glyphs]", result.glyph_count);
-                println!("{}", result.glyph_stream);
-            }
+            Ok(result) => display_result(&result, trace, true),
             Err(e) => eprintln!("shaping failed: {e}"),
         }
     }

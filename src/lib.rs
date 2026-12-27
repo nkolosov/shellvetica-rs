@@ -6,6 +6,8 @@ use rustybuzz::{Face, Feature, UnicodeBuffer};
 use serde::Serialize;
 use std::{fmt, fmt::Write as FmtWrite, str::FromStr};
 
+pub mod terminal;
+
 #[derive(Debug)]
 pub enum EngineError {
     InvalidFont,
