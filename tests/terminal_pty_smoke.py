@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the CLI through a real pseudo-terminal (PTY)."""
+"""Exercise interactive REPL behavior through a real pseudo-terminal (PTY)."""
 
 import fcntl
 import os
@@ -64,6 +64,16 @@ def run_in_pty(command, input_bytes):
     return bytes(output)
 
 
+def assert_raster_rendered(output, expected_redraws):
+    redraws = output.count(b"\x1b[2J\x1b[H")
+    assert redraws == expected_redraws, (
+        f"expected {expected_redraws} session redraws, got {redraws}"
+    )
+    assert b"\x1b[38;2;" in output, "ANSI true-colour foreground missing"
+    assert "▀".encode() in output, "half-block raster output missing"
+    assert b"glyphs:" not in output, "TTY unexpectedly fell back to glyph trace"
+
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit("usage: terminal_pty_smoke.py SHELLVETICA_BIN FONT_PATH")
@@ -71,17 +81,29 @@ def main():
     binary, font = sys.argv[1:]
     common = [binary, "--font", font, "--interactive"]
 
-    rendered = run_in_pty(common, b"help\n:q\n")
-    assert b"\x1b[2J\x1b[H" in rendered, "TTY session was not redrawn"
-    assert b"\x1b[38;2;" in rendered, "ANSI true-colour foreground missing"
-    assert "▀".encode() in rendered, "half-block raster output missing"
-    assert b"glyphs:" not in rendered, "TTY unexpectedly fell back to glyph trace"
+    # Two commands must produce two redraws from the accumulated session.
+    # :q exits the REPL without being appended as a Shellvetica command.
+    rendered = run_in_pty(common, b"help\nversion\n:q\n")
+    assert_raster_rendered(rendered, expected_redraws=2)
 
-    traced = run_in_pty(common + ["--trace"], b"help\n:q\n")
-    assert b"glyphs:" in traced, "--trace did not force diagnostic output"
+    # Keep the long-form quit alias covered as well.
+    quit_alias = run_in_pty(common, b"help\n:quit\n")
+    assert_raster_rendered(quit_alias, expected_redraws=1)
+
+    # Ctrl-D on an empty input line must exit cleanly after the prior command.
+    eof = run_in_pty(common, b"help\n\x04")
+    assert_raster_rendered(eof, expected_redraws=1)
+
+    # Diagnostic mode must preserve the same command/quit behavior.
+    traced = run_in_pty(common + ["--trace"], b"help\nversion\n:q\n")
+    assert traced.count(b"glyphs:") == 2, "expected one trace per accepted command"
     assert b"\x1b[38;2;" not in traced, "--trace unexpectedly rendered ANSI graphics"
+    assert b"invalid command:" not in traced, "valid REPL input was rejected"
 
-    print("PTY smoke test passed: TTY raster rendering and --trace fallback")
+    print(
+        "PTY smoke test passed: accumulated commands, :q/:quit, Ctrl-D, "
+        "TTY raster rendering, and --trace"
+    )
 
 
 if __name__ == "__main__":

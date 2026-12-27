@@ -28,3 +28,15 @@ jobs:
         run: cargo metadata --no-deps --format-version 1 > /dev/null
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
+
+  pty-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Download original Shellvetica font
+        run: curl -fL 'https://eieio.games/shellvetica/Shellvetica.ttf?v=7b4e6ae7' -o /tmp/Shellvetica.ttf
+      - name: Build native CLI
+        run: cargo build --release --bin shellvetica
+      - name: Test interactive REPL through a PTY
+        run: python3 tests/terminal_pty_smoke.py target/release/shellvetica /tmp/Shellvetica.ttf
