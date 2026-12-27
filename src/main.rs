@@ -2,20 +2,23 @@ use shellvetica::{Session, Shellvetica};
 use std::{env, fs, io::{self, BufRead, Read, Write}, process};
 
 fn usage() {
-    eprintln!("Shellvetica-RS — execute the original Shellvetica OpenType font\n\\
-USAGE:\n\\
-  shellvetica --font /path/to/Shellvetica.ttf --interactive\n\\
-  shellvetica --font /path/to/Shellvetica.ttf --text '$ help \\\\'\n\\
-  shellvetica --font /path/to/Shellvetica.ttf --session < session.txt\n\\
-OPTIONS:\n\\
-  --font PATH        Original Shellvetica TTF/OTF file (required)\n\\
-  --text TEXT        Shape one complete session buffer\n\\
-  --session          Read a complete session from stdin\n\\
-  --interactive      Append commands to a persistent session (Ctrl-D to quit)\n\\
-  --feature TAG=VAL  Enable/override an OpenType feature (repeatable)\n\\
-  --help             Show this help\n\n\\
-Shellvetica Enter convention: a space followed by backslash.");
-}
+    eprintln!(r#"Shellvetica-RS — execute the original Shellvetica OpenType font
+
+USAGE:
+  shellvetica --font /path/to/Shellvetica.ttf --interactive
+  shellvetica --font /path/to/Shellvetica.ttf --text '$ help \'
+  shellvetica --font /path/to/Shellvetica.ttf --session < session.txt
+
+OPTIONS:
+  --font PATH        Original Shellvetica TTF/OTF file (required)
+  --text TEXT        Shape one complete session buffer
+  --session          Read a complete session from stdin
+  --interactive      Append commands to a persistent session (Ctrl-D to quit)
+  --feature TAG=VAL  Enable/override an OpenType feature (repeatable)
+  --help             Show this help
+
+Shellvetica Enter convention: a space followed by backslash."#);
+
 
 fn main() {
     let mut font = None;
@@ -79,7 +82,7 @@ fn repl(engine: &Shellvetica) {
         if io::stdout().flush().is_err() { break; }
         let mut line = String::new();
         match stdin.lock().read_line(&mut line) { Ok(0) | Err(_) => break, _ => {} }
-        let command = line.trim_end_matches(['\\r', '\\n']);
+        let command = line.trim_end_matches(['\r', '\n']);
         if command == ":quit" || command == ":q" { break; }
         if let Err(error) = session.append_command(command) {
             eprintln!("invalid command: {error}");
