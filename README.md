@@ -63,7 +63,13 @@ Open http://localhost:8000/web/, load the original font, and enter a session. Th
 
 ## Tests
 
+Native tests and the original-font acceptance test:
+
     cargo test
+    SHELLVETICA_FONT=./Shellvetica-1.ttf cargo test --test acceptance
+
+The CI acceptance job installs `hb-shape` and compares RustyBuzz against HarfBuzz's OpenType shaper for glyph IDs, clusters, advances, and offsets across several Shellvetica session samples. It uses the same original font and explicitly enables `calt=1`. The browser UI separately reports width parity for single-line samples; browser APIs do not expose the selected glyph IDs, so the browser comparison is not a glyph-by-glyph oracle.
+
     cargo check --features wasm
 
 ## License
