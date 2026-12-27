@@ -19,6 +19,50 @@ impl fmt::Display for EngineError {
 }
 impl std::error::Error for EngineError {}
 
+/// A persistent Shellvetica input buffer.
+///
+/// Commands are appended using the original prompt and Enter protocol. The
+/// complete buffer is then shaped after each command; individual commands are
+/// never executed independently.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Session { source: String }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SessionError { EmbeddedLineBreak }
+impl fmt::Display for SessionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmbeddedLineBreak => write!(f, "a REPL command must be a single line"),
+        }
+    }
+}
+impl std::error::Error for SessionError {}
+
+impl Session {
+    pub fn new() -> Self { Self::default() }
+
+    /// Append one user-entered command using Shellvetica's literal protocol:
+    /// "$ " + command + " \\\\n" (space, backslash, newline).
+    pub fn append_command(&mut self, command: &str) -> Result<(), SessionError> {
+        if command.contains(['\\r', '\\n']) {
+            return Err(SessionError::EmbeddedLineBreak);
+        }
+        self.source.push_str("$ ");
+        self.source.push_str(command);
+        self.source.push_str(" \\\\n");
+        Ok(())
+    }
+
+    /// Return the exact source buffer that must be shaped as a whole.
+    pub fn source(&self) -> &str { &self.source }
+
+    pub fn is_empty(&self) -> bool { self.source.is_empty() }
+
+    pub fn shape(&self, engine: &Shellvetica) -> Result<ShapeResult, EngineError> {
+        engine.shape(&self.source)
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct GlyphRecord {
     pub id: u32,
@@ -145,12 +189,36 @@ mod wasm_api {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_appends_commands_with_the_original_protocol() {
+        let mut session = Session::new();
+        session.append_command("help").unwrap();
+        session.append_command("version").unwrap();
+        assert_eq!(session.source(), "$ help \\\\n$ version \\\\n");
+        assert!(!session.is_empty());
+    }
+
+    #[test]
+    fn session_rejects_embedded_line_breaks_without_mutating_state() {
+        let mut session = Session::new();
+        session.append_command("help").unwrap();
+        let before = session.source().to_owned();
+        assert_eq!(session.append_command("version\\nquit"), Err(SessionError::EmbeddedLineBreak));
+        assert_eq!(session.source(), before);
+    }
+
+    #[test]
+    fn empty_session_is_empty() {
+        assert!(Session::new().is_empty());
+    }
+
     #[test] fn rejects_non_font_data() {
         assert!(matches!(Shellvetica::from_bytes(b"not a font".to_vec()), Err(EngineError::InvalidFont)));
     }
     #[test] fn rejects_truncated_sfnt() {
         let mut bytes = vec![0u8; 12];
-        bytes[0..4].copy_from_slice(b"\0\x01\0\0");
+        bytes[0..4].copy_from_slice(b"\\0\\x01\\0\\0");
         assert!(Shellvetica::from_bytes(bytes).is_err());
     }
     #[test] fn outlines_are_returned_for_shaped_glyphs_when_font_is_available() {
