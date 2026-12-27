@@ -1,8 +1,8 @@
 //! Runtime for the original Shellvetica font operating system.
 //! Shellvetica's commands and state are encoded in OpenType GSUB rules.
 //! We shape the complete text session; we do not emulate commands in Rust.
-use rustybuzz::{Face, Feature, UnicodeBuffer};
 use rustybuzz::ttf_parser::{Face as OutlineFace, GlyphId, OutlineBuilder};
+use rustybuzz::{Face, Feature, UnicodeBuffer};
 use serde::Serialize;
 use std::{fmt, fmt::Write as FmtWrite, str::FromStr};
 
@@ -34,7 +34,9 @@ pub struct Session {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SessionError { EmbeddedLineBreak }
+pub enum SessionError {
+    EmbeddedLineBreak,
+}
 impl fmt::Display for SessionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -141,9 +143,12 @@ impl Shellvetica {
         if Face::from_slice(&font_data, 0).is_none() || OutlineFace::parse(&font_data, 0).is_err() {
             return Err(EngineError::InvalidFont);
         }
-        let features = vec![Feature::from_str("calt=1")
-            .map_err(|e| EngineError::Feature(e.to_string()))?];
-        Ok(Self { font_data, features })
+        let features =
+            vec![Feature::from_str("calt=1").map_err(|e| EngineError::Feature(e.to_string()))?];
+        Ok(Self {
+            font_data,
+            features,
+        })
     }
     /// Enable or override an additional OpenType feature, for example ss01=1.
     pub fn set_feature(&mut self, value: &str) -> Result<(), EngineError> {
