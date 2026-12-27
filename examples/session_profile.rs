@@ -8,16 +8,10 @@
 //! documented long-session memory limit; the default maximum is 20 commands.
 
 use shellvetica::{Session, Shellvetica};
-use std::{
-    env,
-    error::Error,
-    fs,
-    time::Instant,
-};
+use std::{env, error::Error, fs, time::Instant};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let font_path = env::var("SHELLVETICA_FONT")
-        .map_err(|_| "set SHELLVETICA_FONT to the original Shellvetica TTF path")?;
+    let font_path = env::var("SHELLVETICA_FONT")?;
     let mut args = env::args().skip(1);
     let max_commands = args
         .next()
