@@ -26,5 +26,7 @@ jobs:
         run: git diff --check
       - name: Validate Cargo metadata
         run: cargo metadata --no-deps --format-version 1 > /dev/null
+      - name: Validate PTY smoke test syntax
+        run: python3 -m py_compile tests/terminal_pty_smoke.py
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
