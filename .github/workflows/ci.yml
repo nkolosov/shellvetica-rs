@@ -26,7 +26,7 @@ jobs:
         with:
           version: latest
       - name: Build browser package
-        run: wasm-pack build --target web --features wasm --out-dir web/pkg
+        run: wasm-pack build --target web --out-dir web/pkg -- --features wasm
       - name: Upload runnable WebAssembly package
         uses: actions/upload-artifact@v4
         with:
