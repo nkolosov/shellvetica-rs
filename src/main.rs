@@ -157,7 +157,7 @@ fn repl(engine: &Shellvetica, trace: bool) {
             Ok(0) | Err(_) => break,
             _ => {}
         }
-        let command = line.trim_end_matches(['\\r', '\\n']);
+        let command = line.trim_end_matches(['\r', '\n']);
         // The host must not reserve command names. Every entered line is
         // appended to the source buffer and interpreted only by font shaping.
         if let Err(error) = session.append_command(command) {
