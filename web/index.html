@@ -1,26 +1,72 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Shellvetica-RS · WASM terminal</title>
-  <style>
-    :root{color-scheme:dark;font:15px ui-monospace,SFMono-Regular,Consolas,monospace;background:#101411;color:#d9e5d7}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
-    main{width:min(900px,100%);border:1px solid #35443a;border-radius:12px;overflow:hidden;background:#151c17;box-shadow:0 24px 80px #0008}
-    header{padding:14px 18px;background:#202b23;border-bottom:1px solid #35443a;display:flex;justify-content:space-between;gap:12px}
-    header b{color:#a7e3a8}#status{color:#9aa99b;font-size:12px}#screen{height:min(65vh,560px);overflow:auto;padding:20px;white-space:pre-wrap;line-height:1.55}
-    form{display:flex;border-top:1px solid #35443a;padding:14px;gap:10px}label{color:#8edb91;padding:10px 0}input{flex:1;min-width:0;background:#0e130f;border:1px solid #35443a;border-radius:6px;color:#e5f1e4;padding:10px;font:inherit;outline:none}input:focus{border-color:#8edb91}button{background:#294b31;color:#dff7df;border:0;border-radius:6px;padding:0 18px;font:inherit;cursor:pointer}small{display:block;color:#829184;padding:0 18px 14px}
-  </style>
-</head>
-<body><main><header><b>shellvetica-rs</b><span id="status">Loading WebAssembly…</span></header><div id="screen">Shellvetica-RS browser terminal
-The browser and CLI share the same Rust core.
-Type help to begin.
-</div><form id="form"><label id="prompt">/home/guest $</label><input id="command" autocomplete="off" autofocus spellcheck="false"><button>Run</button></form><small>Virtual filesystem only. Commands do not access your computer.</small></main>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shellvetica-RS · original font runtime</title>
+<style>
+:root{color-scheme:dark;font:14px ui-monospace,SFMono-Regular,Consolas,monospace;background:#0d1110;color:#dce7df}
+*{box-sizing:border-box}body{margin:0;padding:24px;min-height:100vh}
+main{max-width:1100px;margin:auto;border:1px solid #34443a;border-radius:12px;overflow:hidden;background:#141b16}
+header{padding:18px 22px;background:#1c281f;border-bottom:1px solid #34443a;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:16px;margin:0;color:#b8e6bf}#status{font-size:12px;color:#a6b8aa}
+section{padding:18px 22px;border-bottom:1px solid #34443a}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button,.file{border:1px solid #49634f;background:#263b2b;color:#e0f0e2;padding:9px 13px;border-radius:6px;cursor:pointer;font:inherit}
+input[type=file]{max-width:100%;font:inherit;color:#b8c8bc}
+.hint{color:#9eafa2;font-size:12px;line-height:1.5;margin:10px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#9eb4a2;margin:0 0 10px}
+textarea,.preview{width:100%;min-height:320px;resize:vertical;border:1px solid #35483a;border-radius:7px;background:#0b100d;color:#dce7df;padding:14px;font:16px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow:auto}
+.preview{font-family:ShellveticaUploaded,monospace;font-size:18px;overflow-wrap:anywhere}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;color:#b8d7bd;font-size:12px}
+@media(max-width:760px){body{padding:10px}.grid{grid-template-columns:1fr}.preview,textarea{min-height:220px}}
+</style></head>
+<body><main>
+<header><h1>Shellvetica-RS · OpenType runtime</h1><span id="status">Font not loaded</span></header>
+<section>
+<div class="row"><label class="file">Load original Shellvetica font <input id="font" type="file" accept=".ttf,.otf,font/ttf,font/otf" hidden></label><button id="append">Append command</button><button id="clear">Clear session</button></div>
+<p class="hint">The original font contains the OS. RustyBuzz executes its GSUB rules in WebAssembly. Type a full session below. Shellvetica's Enter is a space followed by a backslash ( \ ), not a newline. Keep sessions short: the original font may run out of memory after about 20 lines.</p>
+</section>
+<section class="grid">
+<div><h2>Session source</h2><textarea id="source" spellcheck="false">$ </textarea></div>
+<div><h2>Rendered by the original font</h2><div class="preview" id="preview">$ </div></div>
+</section>
+<section><h2>Rust / RustyBuzz shaping trace</h2><pre id="trace">Load the original font, then edit the session.</pre></section>
+</main>
 <script type="module">
-import init, { WasmShell } from './pkg/shellvetica.js';
-const status=document.querySelector('#status'),screen=document.querySelector('#screen'),form=document.querySelector('#form'),input=document.querySelector('#command'),prompt=document.querySelector('#prompt');
-let shell;
-try { await init(); shell=new WasmShell(); status.textContent='WASM ready'; prompt.textContent=shell.prompt().trimEnd(); }
-catch(e){status.textContent='Build WASM package to enable terminal'; screen.textContent+='\nBuild with: wasm-pack build --target web --features wasm --out-dir web/pkg\n';}
-form.addEventListener('submit',e=>{e.preventDefault();if(!shell)return;const cmd=input.value;screen.textContent+=`\n${prompt.textContent} ${cmd}\n`;const out=shell.execute(cmd);if(out!=='__SHELL_EXIT__')screen.textContent+=out;prompt.textContent=shell.prompt().trimEnd();input.value='';screen.scrollTop=screen.scrollHeight;input.focus();});
+import init, { WasmShellvetica } from './pkg/shellvetica.js';
+const $=id=>document.getElementById(id);
+let runtime=null, fontUrl=null, wasmReady=false;
+try { await init(); wasmReady=true; $('status').textContent='WASM runtime ready · awaiting font'; }
+catch(e){ $('status').textContent='WASM failed to load'; $('trace').textContent=String(e); }
+function render(){
+  const source=$('source').value;
+  $('preview').textContent=source;
+  if(!runtime){$('trace').textContent='Load Shellvetica-1.ttf to execute the OpenType program.';return;}
+  try {
+    const result=JSON.parse(runtime.shape_json(source));
+    $('trace').textContent=JSON.stringify({glyph_count:result.glyph_count,glyph_stream:result.glyph_stream,glyphs:result.glyphs},null,2);
+  } catch(e){$('trace').textContent=String(e);}
+}
+$('font').addEventListener('change',async e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  try {
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(!wasmReady)throw new Error('WASM runtime is not ready');
+    runtime=new WasmShellvetica(bytes);
+    if(fontUrl)URL.revokeObjectURL(fontUrl);
+    fontUrl=URL.createObjectURL(file);
+    const face=new FontFace('ShellveticaUploaded','url('+fontUrl+')');
+    await face.load();document.fonts.add(face);
+    $('status').textContent='Loaded '+file.name+' · '+runtime.glyph_count()+' glyphs';
+    render();
+  } catch(err){runtime=null;$('status').textContent='Font load failed';$('trace').textContent=String(err);}
+});
+$('source').addEventListener('input',render);
+$('append').addEventListener('click',()=>{
+  const value=$('source').value;
+  const command=prompt('Shellvetica command (without $ prompt):');
+  if(command===null)return;
+  $('source').value=value.replace(/\s*$/,'')+'$ '+command+' \\\n$ ';
+  render();
+});
+$('clear').addEventListener('click',()=>{$('source').value='$ ';render();});
 </script></body></html>
