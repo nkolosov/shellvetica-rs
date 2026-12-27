@@ -197,7 +197,7 @@ mod tests {
         let mut session = Session::new();
         session.append_command("help").unwrap();
         session.append_command("version").unwrap();
-        let expected = ["$ help ", " \\", "\n", "$ version ", " \\", "\n"].concat();
+        let expected = ["$ help", " \\", "\n", "$ version", " \\", "\n"].concat();
         assert_eq!(session.source(), expected);
         assert!(!session.is_empty());
     }
@@ -207,7 +207,7 @@ mod tests {
         let mut session = Session::new();
         session.append_command("help").unwrap();
         let before = session.source().to_owned();
-        assert_eq!(session.append_command("version\\nquit"), Err(SessionError::EmbeddedLineBreak));
+        assert_eq!(session.append_command("version\nquit"), Err(SessionError::EmbeddedLineBreak));
         assert_eq!(session.source(), before);
     }
 
@@ -221,7 +221,7 @@ mod tests {
     }
     #[test] fn rejects_truncated_sfnt() {
         let mut bytes = vec![0u8; 12];
-        bytes[0..4].copy_from_slice(b"\\0\\x01\\0\\0");
+        bytes[0..4].copy_from_slice(b"\0\x01\0\0");
         assert!(Shellvetica::from_bytes(bytes).is_err());
     }
     #[test] fn outlines_are_returned_for_shaped_glyphs_when_font_is_available() {
