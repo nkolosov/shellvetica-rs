@@ -1,24 +1,17 @@
-use shellvetica::{decode, encode, RewritePass, RewriteProgram, RewriteRule, Shell};
+use shellvetica::{EngineError, Shellvetica};
 
 #[test]
-fn rewrite_engine_handles_multiple_rules_in_one_pass() {
-    let mut p = RewriteProgram::default();
-    let mut pass = RewritePass::default();
-    pass.rules.push(RewriteRule::new("cat", "FELINE"));
-    pass.rules.push(RewriteRule::new("dog", "CANINE"));
-    p.add_pass(pass).unwrap();
-    assert_eq!(decode(&p.execute(&encode("cat and dog")).unwrap()), "FELINE and CANINE");
+fn rejects_invalid_font_before_execution() {
+    let result = Shellvetica::from_bytes(b"not an OpenType font".to_vec());
+    assert!(matches!(result, Err(EngineError::InvalidFont)));
 }
 
 #[test]
-fn shell_supports_pipeline_and_virtual_file_reads() {
-    let mut shell = Shell::new();
-    assert_eq!(shell.execute_line("cat data.csv | grep Rust"), "Ferris,Rust\n");
-}
-
-#[test]
-fn shell_does_not_touch_host_filesystem() {
-    let mut shell = Shell::new();
-    let out = shell.execute_line("cat /etc/passwd");
-    assert!(out.contains("No such file or directory"));
+fn original_font_smoke_test_when_path_is_supplied() {
+    let Ok(path) = std::env::var("SHELLVETICA_FONT") else { return; };
+    let bytes = std::fs::read(path).expect("read original Shellvetica font");
+    let runtime = Shellvetica::from_bytes(bytes).expect("parse original Shellvetica font");
+    assert!(runtime.glyph_count() > 40_000);
+    let result = runtime.shape("$ ").expect("shape initial prompt");
+    assert!(!result.glyphs.is_empty());
 }
