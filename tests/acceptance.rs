@@ -15,4 +15,7 @@ fn original_font_smoke_test_when_path_is_supplied() {
     let result = runtime.shape("$ help \\").expect("shape initial command");
     assert!(!result.glyphs.is_empty());
     assert!(result.glyphs.iter().any(|g| g.name.is_some()));
+    assert!(result.units_per_em > 0);
+    assert!(result.total_x_advance > 0);
+    assert!(result.glyphs.iter().any(|g| g.outline.as_ref().is_some_and(|path| !path.is_empty())));
 }
