@@ -42,9 +42,9 @@ impl Session {
     pub fn new() -> Self { Self::default() }
 
     /// Append one user-entered command using Shellvetica's literal protocol:
-    /// "$ " + command + " \\\\n" (space, backslash, newline).
+    /// "$ " + command + a space, backslash, and newline.
     pub fn append_command(&mut self, command: &str) -> Result<(), SessionError> {
-        if command.contains(['\\r', '\\n']) {
+        if command.contains('\r') || command.contains('\n') {
             return Err(SessionError::EmbeddedLineBreak);
         }
         self.source.push_str("$ ");
