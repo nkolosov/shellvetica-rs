@@ -127,3 +127,13 @@ SHELLVETICA_FONT=/absolute/path/to/Shellvetica-1.ttf docker compose run --rm cli
 The web port defaults to `8000`; override it with `SHELLVETICA_PORT`, for example `SHELLVETICA_PORT=8080 docker compose up --build web`.
 
 The Dockerfile has separate `runtime` and `test` targets. The runtime image contains the CLI and static browser/WASM files; the test target additionally contains HarfBuzz's `hb-shape` reference CLI. Neither image contains the original font.
+
+
+## CI workflow policy
+
+CI is split by branch purpose:
+
+- Feature and test branches, plus pull requests, run only fast checks: Rust formatting, patch whitespace, Cargo metadata, and Docker Compose configuration validation. These checks do not compile the project, run tests, build WASM, or build Docker images.
+- The full pipeline runs only after a push to `master`. It runs Rust and HarfBuzz differential tests, native and WASM checks, the browser/Chromium smoke test, Docker image build, and uploads the browser WASM artifact.
+
+This keeps feature-branch feedback short while retaining the complete verification gate on the integration branch.
