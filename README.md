@@ -30,9 +30,9 @@ The font file is not committed here. Load the original font locally in the web U
 
     cargo run --release -- --font ./Shellvetica-1.ttf --interactive
 
-Enter commands without the dollar prompt. The REPL appends each command to the same persistent session buffer using Shellvetica's original Enter convention (space + backslash + newline), then reshapes the complete buffer after every command. A command containing an embedded line break is rejected rather than corrupting the session.
+Enter commands without the dollar prompt. The REPL appends each entered line to the same persistent source buffer using Shellvetica's original Enter convention (space + backslash + newline), then reshapes the complete buffer after every line. The host does not recognize, reserve, or implement Shellvetica command names: every entered line is passed to the font. Ctrl-D is only the terminal's EOF signal and exits the input loop; it is not a Shellvetica command.
 
-The library exposes the same protocol through `Session`:
+The library exposes the same input framing protocol through `Session`:
 
 ```rust
 use shellvetica::{Session, Shellvetica};
@@ -82,7 +82,7 @@ Native tests and the original-font acceptance test:
 
 The CI acceptance job installs `hb-shape` and compares RustyBuzz against HarfBuzz's OpenType shaper for glyph IDs, clusters, advances, and offsets across several Shellvetica session samples. It uses the same original font and explicitly enables `calt=1`. The browser UI separately reports width parity for single-line samples; browser APIs do not expose the selected glyph IDs, so the browser comparison is not a glyph-by-glyph oracle.
 
-The full CI also builds the native CLI and drives the interactive REPL through a Linux pseudo-terminal (PTY). This verifies accumulated multi-command sessions, both quit commands (`:q` and `:quit`), Ctrl-D EOF handling, one redraw per accepted command, TTY ANSI raster output, and `--trace` diagnostics:
+The full CI also builds the native CLI and drives the interactive REPL through a Linux pseudo-terminal (PTY). This verifies that command-like input (including `:q` and `:quit`) is forwarded to font shaping rather than intercepted by the host, Ctrl-D EOF handling, one redraw per entered line, TTY ANSI raster output, and `--trace` diagnostics:
 
     cargo build --release --bin shellvetica
     python3 tests/terminal_pty_smoke.py target/release/shellvetica ./Shellvetica-1.ttf
@@ -152,7 +152,7 @@ The native CLI renders the shaped glyph outlines directly in the terminal using 
 cargo run --release -- --font ./Shellvetica-1.ttf --interactive
 ```
 
-- Interactive TTY: clears and redraws the current accumulated Shellvetica session after each command.
+- Interactive TTY: clears and redraws the current accumulated Shellvetica session after each entered line.
 - Non-interactive stdout (pipes/files): prints the glyph diagnostic trace.
 - `--trace`: forces the diagnostic trace even in a terminal.
 - The raster is fitted to the current terminal dimensions. The renderer uses glyph advances, offsets, clusters, and original TrueType outlines returned by RustyBuzz.
