@@ -41,6 +41,10 @@ jobs:
           python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/shellvetica-http.log 2>&1 &
           sleep 2
           node web/smoke.test.mjs
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build Docker runtime image
+        run: docker build --target runtime --tag shellvetica-rs:ci .
       - name: Upload runnable WebAssembly package
         uses: actions/upload-artifact@v4
         with:
