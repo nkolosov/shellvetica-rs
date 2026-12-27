@@ -146,7 +146,7 @@ fn repl(engine: &Shellvetica, trace: bool) {
     let stdin = io::stdin();
     let mut session = Session::new();
     println!("Shellvetica-RS · original font execution mode");
-    println!("Type a command without the $ prompt. Ctrl-D exits; :q quits.");
+    println!("Type a command without the $ prompt. Ctrl-D exits.");
     loop {
         print!("shellvetica> ");
         if io::stdout().flush().is_err() {
@@ -158,11 +158,10 @@ fn repl(engine: &Shellvetica, trace: bool) {
             _ => {}
         }
         let command = line.trim_end_matches(['\r', '\n']);
-        if command == ":quit" || command == ":q" {
-            break;
-        }
+        // The host must not reserve command names. Every entered line is
+        // appended to the source buffer and interpreted only by font shaping.
         if let Err(error) = session.append_command(command) {
-            eprintln!("invalid command: {error}");
+            eprintln!("invalid input: {error}");
             continue;
         }
         match session.shape(engine) {

@@ -2,7 +2,7 @@
 
 ## Core principle
 
-Shellvetica is a font-based OS. The program is the OpenType layout data, not a collection of shell command handlers. The original page states that it is distributed as a font and uses TrueType shaping; it has no JavaScript command interpreter.
+Shellvetica is a font-based OS. The program is the OpenType layout data, not a collection of host-side shell command handlers. All OS semantics must remain in the original font: command recognition, command behavior, filesystem and shell state, state transitions, and error behavior. Rust must not emulate or duplicate any of these rules.
 
 ## Execution pipeline
 
@@ -23,6 +23,15 @@ Shellvetica is a font-based OS. The program is the OpenType layout data, not a c
           +----> diagnostic trace (CLI / WASM)
           |
           +----> browser font rendering (visual terminal)
+
+## Responsibility boundary
+
+- **Font / GSUB:** the only implementation of Shellvetica OS logic and state.
+- **RustyBuzz runtime:** loads the original font, enables the requested OpenType features, and shapes the complete source buffer.
+- **Session adapter:** appends the literal Shellvetica input framing (`$ `, command text, and the space-backslash-newline Enter sequence). It does not parse or interpret command names.
+- **REPL:** reads input lines, passes every line to the session adapter, and reshapes the complete accumulated source. It must not reserve host-side commands such as `:q` or `:quit`.
+- **Terminal and browser renderers:** display shaping output only; they do not infer or implement OS behavior.
+- **EOF / process lifecycle:** Ctrl-D is a terminal input condition, not a Shellvetica command. Handling it may terminate the host input loop without changing the font's semantics.
 
 ## Why the whole session is shaped
 
