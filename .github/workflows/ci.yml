@@ -27,6 +27,20 @@ jobs:
           version: latest
       - name: Build browser package
         run: wasm-pack build --target web --out-dir web/pkg -- --features wasm
+      - name: Install Chromium smoke-test dependencies
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run browser renderer smoke test
+        run: |
+          cp /tmp/Shellvetica.ttf web/Shellvetica.ttf
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/shellvetica-http.log 2>&1 &
+          sleep 2
+          node web/smoke.test.mjs
       - name: Upload runnable WebAssembly package
         uses: actions/upload-artifact@v4
         with:
