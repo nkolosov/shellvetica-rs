@@ -1,0 +1,10 @@
+.git
+.github
+target
+web/pkg
+web/node_modules
+*.ttf
+*.otf
+*.woff
+*.woff2
+.DS_Store
