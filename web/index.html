@@ -91,7 +91,7 @@ $('font').addEventListener('change',async e=>{
 $('source').addEventListener('input',render);
 $('append').addEventListener('click',()=>{
   const command=prompt('Shellvetica command (without $ prompt):');if(command===null)return;
-  $('source').value=$('source').value.replace(/\\s*$/,'')+'$ '+command+' \\\\\n$ ';render();
+  $('source').value=$('source').value.trimEnd()+'$ '+command+' '+String.fromCharCode(92)+'\n$ ';render();
 });
 $('clear').addEventListener('click',()=>{$('source').value='$ ';render();});
 </script></body></html>
