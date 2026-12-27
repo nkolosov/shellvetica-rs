@@ -52,7 +52,7 @@ Shape one string:
 
     cargo run --release -- --font ./Shellvetica-1.ttf --text '$ help \\'
 
-The CLI prints glyph names and IDs as a diagnostic trace. The shaping API additionally returns each glyph's TrueType outline (SVG path commands), advance, offset, cluster, and units-per-em. This lets frontends render the exact glyph sequence selected by RustyBuzz rather than reshaping the source text independently.
+When stdout is an interactive terminal, the CLI rasterizes the actual TrueType outlines selected by RustyBuzz and displays them using ANSI true-colour half-block characters. This works in ordinary ANSI-compatible terminals without Kitty Graphics or Sixel support. When stdout is redirected or piped, the CLI prints the diagnostic glyph trace instead. Pass --trace to force the trace in a terminal. The shaping API also returns each glyph outline, advance, offset, cluster, and units-per-em for other renderers.
 
 ## Browser / WebAssembly
 
@@ -67,7 +67,7 @@ Open http://localhost:8000/web/, load the original font, and enter a session. Th
 
 - Execution depends on the exact original font file. A different version can produce different behavior.
 - RustyBuzz is a Rust implementation of HarfBuzz, but exact parity with every browser/platform shaping configuration has not yet been established. Differential testing against Chrome remains necessary.
-- The CLI remains diagnostic-only; the browser UI can render actual glyph outlines returned by Rust/WASM.
+- The CLI renders actual glyph outlines in ANSI-compatible terminals using a half-block raster; redirected output remains a diagnostic glyph trace.
 - Browser/Rust width comparison catches many configuration mismatches but does not compare browser-internal glyph IDs. Full cross-engine glyph-by-glyph parity is not exposed by standard browser APIs.
 - The original interaction convention is "$ " + command, then " \\" (space and backslash) to submit. A literal newline is not a substitute.
 - The font author warns that long sessions (over roughly 20 lines) can exhaust shaping-engine memory.
@@ -137,3 +137,18 @@ CI is split by branch purpose:
 - The full pipeline runs only after a push to `master`. It runs Rust and HarfBuzz differential tests, native and WASM checks, the browser/Chromium smoke test, Docker image build, and uploads the browser WASM artifact.
 
 This keeps feature-branch feedback short while retaining the complete verification gate on the integration branch.
+
+
+## Terminal renderer
+
+The native CLI renders the shaped glyph outlines directly in the terminal using ANSI 24-bit colour and Unicode upper-half-block cells. Each terminal character represents two vertical raster pixels. No terminal-specific graphics protocol is required.
+
+```sh
+cargo run --release -- --font ./Shellvetica-1.ttf --interactive
+```
+
+- Interactive TTY: clears and redraws the current accumulated Shellvetica session after each command.
+- Non-interactive stdout (pipes/files): prints the glyph diagnostic trace.
+- --trace: forces the diagnostic trace even in a terminal.
+- The raster is fitted to the current terminal dimensions. The renderer uses glyph advances, offsets, clusters, and original TrueType outlines returned by RustyBuzz.
+- ANSI true-colour support is required for the intended appearance. Terminals without it may show a monochrome or degraded image.
