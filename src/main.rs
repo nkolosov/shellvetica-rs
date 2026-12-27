@@ -6,7 +6,8 @@ use std::{
 };
 
 fn usage() {
-    eprintln!(r#"Shellvetica-RS — execute the original Shellvetica OpenType font
+    eprintln!(
+        r#"Shellvetica-RS — execute the original Shellvetica OpenType font
 
 USAGE:
   shellvetica --font /path/to/Shellvetica.ttf --interactive
