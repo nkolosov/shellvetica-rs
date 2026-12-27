@@ -87,3 +87,43 @@ The CI acceptance job installs `hb-shape` and compares RustyBuzz against HarfBuz
 ## License
 
 The Rust runtime code is MIT-licensed. The Shellvetica font is not included. The official page distributes the font with a separate SIL Open Font License notice; consult that notice for the font's terms.
+
+
+## Docker
+
+Docker builds both runnable parts from the same revision:
+
+- Native Rust CLI for interactive terminal sessions.
+- Browser application with the RustyBuzz WebAssembly package prebuilt into the image.
+
+The original font is deliberately **not** copied into the image or repository. Put `Shellvetica-1.ttf` in the project root, or set `SHELLVETICA_FONT` to its path on the host. Compose mounts it read-only for CLI execution and tests.
+
+Start the interactive CLI:
+
+```sh
+docker compose run --rm cli
+```
+
+Start the browser UI:
+
+```sh
+docker compose up --build web
+```
+
+Open http://localhost:8000/web/ and use **Load original Shellvetica font** to select the TTF from your computer. The browser does not need the font mounted inside the container.
+
+Run the native and HarfBuzz-backed test suite (requires the original font at the configured path):
+
+```sh
+docker compose --profile test run --rm test
+```
+
+To use a font outside the project directory:
+
+```sh
+SHELLVETICA_FONT=/absolute/path/to/Shellvetica-1.ttf docker compose run --rm cli
+```
+
+The web port defaults to `8000`; override it with `SHELLVETICA_PORT`, for example `SHELLVETICA_PORT=8080 docker compose up --build web`.
+
+The Dockerfile has separate `runtime` and `test` targets. The runtime image contains the CLI and static browser/WASM files; the test target additionally contains HarfBuzz's `hb-shape` reference CLI. Neither image contains the original font.
