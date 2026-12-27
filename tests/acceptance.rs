@@ -20,7 +20,7 @@ fn compare_with_harfbuzz(runtime: &Shellvetica, font_path: &str, source: &str) {
     assert_eq!(rust.glyphs.len(), hb_glyphs.len(), "glyph count differs for {source:?}");
 
     for (index, (rust_glyph, hb_glyph)) in rust.glyphs.iter().zip(hb_glyphs).enumerate() {
-        let hb_id = hb_glyph["g"].as_u64().expect("numeric glyph ID from --no-glyph-names") as u32;
+        let hb_id = hb_glyph["g"].as_u64().or_else(|| hb_glyph["g"].as_str().and_then(|s| s.parse::<u64>().ok())).expect("numeric glyph ID from --no-glyph-names") as u32;
         assert_eq!(rust_glyph.id, hb_id, "glyph ID differs at {index} for {source:?}");
         for (field, actual, expected) in [
             ("cluster", rust_glyph.cluster as i64, hb_glyph["cl"].as_i64().unwrap()),
@@ -45,8 +45,8 @@ fn original_font_smoke_and_harfbuzz_differential_tests() {
         "$ ",
         "$ help \\",
         "$ version \\",
-        "$ help \\n$ version \\",
-        "$ help \\n$ version \\n$ ",
+        "$ help \\\n$ version \\",
+        "$ help \\\n$ version \\\n$ ",
     ] {
         let result = runtime.shape(source).expect("shape original font session");
         assert!(!result.glyphs.is_empty());
