@@ -147,4 +147,31 @@ mod tests {
     fn rejects_unknown_outline_commands() {
         assert!(parse_outline("A 0 0").is_err());
     }
+
+    #[test]
+    fn renders_a_shaped_outline_to_ansi_half_blocks() {
+        use crate::{GlyphRecord, ShapeResult};
+
+        let result = ShapeResult {
+            source: "A".to_owned(),
+            glyph_count: 1,
+            units_per_em: 1000,
+            total_x_advance: 600,
+            glyphs: vec![GlyphRecord {
+                id: 1,
+                name: Some("A".to_owned()),
+                cluster: 0,
+                x_advance: 600,
+                y_advance: 0,
+                x_offset: 0,
+                y_offset: 0,
+                outline: Some("M 0 0 L 500 0 L 500 700 L 0 700 Z".to_owned()),
+            }],
+            glyph_stream: "A".to_owned(),
+        };
+
+        let rendered = super::render(&result, 80, 24).expect("render valid outline");
+        assert!(rendered.contains('▀'));
+        assert!(rendered.contains("\x1b[38;2;"));
+    }
 }
