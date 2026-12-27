@@ -1,9 +1,10 @@
 //! Runtime for the original Shellvetica font operating system.
-//! Shellvetica's commands and state are encoded in OpenType GSUB rules.
-//! We shape the complete text session; we do not emulate commands in Rust.
+ //! Shellvetica's commands and state are encoded in OpenType GSUB rules.
+ //! We shape the complete text session; we do not emulate commands in Rust.
 use rustybuzz::{Face, Feature, UnicodeBuffer};
+use rustybuzz::ttf_parser::{Face as OutlineFace, GlyphId, OutlineBuilder};
 use serde::Serialize;
-use std::{fmt, str::FromStr};
+use std::{fmt, fmt::Write as FmtWrite, str::FromStr};
 
 #[derive(Debug)]
 pub enum EngineError { InvalidFont, Feature(String), Serialization(String) }
@@ -20,13 +21,43 @@ impl std::error::Error for EngineError {}
 
 #[derive(Clone, Debug, Serialize)]
 pub struct GlyphRecord {
-    pub id: u32, pub name: Option<String>, pub cluster: u32,
-    pub x_advance: i32, pub y_advance: i32, pub x_offset: i32, pub y_offset: i32,
+    pub id: u32,
+    pub name: Option<String>,
+    pub cluster: u32,
+    pub x_advance: i32,
+    pub y_advance: i32,
+    pub x_offset: i32,
+    pub y_offset: i32,
+    /// TrueType outline in font units, suitable for an SVG path.
+    pub outline: Option<String>,
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct ShapeResult {
-    pub source: String, pub glyph_count: usize,
-    pub glyphs: Vec<GlyphRecord>, pub glyph_stream: String,
+    pub source: String,
+    pub glyph_count: usize,
+    pub units_per_em: u16,
+    pub total_x_advance: i64,
+    pub glyphs: Vec<GlyphRecord>,
+    pub glyph_stream: String,
+}
+
+#[derive(Default)]
+struct SvgOutline { path: String }
+impl SvgOutline {
+    fn pair(&mut self, command: char, x: f32, y: f32) {
+        let _ = write!(self.path, "{} {:.2} {:.2} ", command, x, y);
+    }
+}
+impl OutlineBuilder for SvgOutline {
+    fn move_to(&mut self, x: f32, y: f32) { self.pair('M', x, y); }
+    fn line_to(&mut self, x: f32, y: f32) { self.pair('L', x, y); }
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        let _ = write!(self.path, "Q {:.2} {:.2} {:.2} {:.2} ", x1, y1, x, y);
+    }
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        let _ = write!(self.path, "C {:.2} {:.2} {:.2} {:.2} {:.2} {:.2} ", x1, y1, x2, y2, x, y);
+    }
+    fn close(&mut self) { self.path.push_str("Z "); }
 }
 
 pub struct Shellvetica { font_data: Vec<u8>, features: Vec<Feature> }
@@ -34,7 +65,9 @@ pub struct Shellvetica { font_data: Vec<u8>, features: Vec<Feature> }
 impl Shellvetica {
     /// Load the user's original Shellvetica TTF/OTF without modifying its tables.
     pub fn from_bytes(font_data: Vec<u8>) -> Result<Self, EngineError> {
-        if Face::from_slice(&font_data, 0).is_none() { return Err(EngineError::InvalidFont); }
+        if Face::from_slice(&font_data, 0).is_none() || OutlineFace::parse(&font_data, 0).is_err() {
+            return Err(EngineError::InvalidFont);
+        }
         let features = vec![Feature::from_str("calt=1").map_err(|e| EngineError::Feature(e.to_string()))?];
         Ok(Self { font_data, features })
     }
@@ -46,8 +79,11 @@ impl Shellvetica {
         Ok(())
     }
     /// Execute the original font program by shaping the entire session buffer.
+    /// Each shaped glyph also carries its original TrueType outline.
     pub fn shape(&self, source: &str) -> Result<ShapeResult, EngineError> {
         let face = Face::from_slice(&self.font_data, 0).ok_or(EngineError::InvalidFont)?;
+        let outlines = OutlineFace::parse(&self.font_data, 0).map_err(|_| EngineError::InvalidFont)?;
+        let units_per_em = outlines.units_per_em();
         let mut buffer = UnicodeBuffer::new();
         buffer.push_str(source);
         let shaped = rustybuzz::shape(&face, &self.features, buffer);
@@ -55,18 +91,25 @@ impl Shellvetica {
         let positions = shaped.glyph_positions();
         let mut glyphs = Vec::with_capacity(infos.len());
         let mut stream = String::new();
+        let mut total_x_advance = 0i64;
         for (info, pos) in infos.iter().zip(positions.iter()) {
             let id = info.glyph_id;
-            let name = face.glyph_name(rustybuzz::ttf_parser::GlyphId(id as u16)).map(str::to_owned);
+            let glyph_id = GlyphId(id as u16);
+            let name = face.glyph_name(glyph_id).map(str::to_owned);
             if !stream.is_empty() { stream.push(' '); }
             stream.push_str(name.as_deref().unwrap_or("unnamed"));
+            let mut outline = SvgOutline::default();
+            let has_outline = outlines.outline_glyph(glyph_id, &mut outline).is_some();
+            total_x_advance += pos.x_advance as i64;
             glyphs.push(GlyphRecord {
                 id, name, cluster: info.cluster,
                 x_advance: pos.x_advance, y_advance: pos.y_advance,
                 x_offset: pos.x_offset, y_offset: pos.y_offset,
+                outline: if has_outline { Some(outline.path) } else { None },
             });
         }
-        Ok(ShapeResult { source: source.to_owned(), glyph_count: glyphs.len(), glyphs, glyph_stream: stream })
+        Ok(ShapeResult { source: source.to_owned(), glyph_count: glyphs.len(), units_per_em,
+            total_x_advance, glyphs, glyph_stream: stream })
     }
     pub fn shape_json(&self, source: &str) -> Result<String, EngineError> {
         serde_json::to_string_pretty(&self.shape(source)?).map_err(|e| EngineError::Serialization(e.to_string()))
@@ -109,5 +152,13 @@ mod tests {
         let mut bytes = vec![0u8; 12];
         bytes[0..4].copy_from_slice(b"\0\x01\0\0");
         assert!(Shellvetica::from_bytes(bytes).is_err());
+    }
+    #[test] fn outlines_are_returned_for_shaped_glyphs_when_font_is_available() {
+        let Ok(path) = std::env::var("SHELLVETICA_FONT") else { return; };
+        let engine = Shellvetica::from_bytes(std::fs::read(path).unwrap()).unwrap();
+        let result = engine.shape("$ ").unwrap();
+        assert!(result.units_per_em > 0);
+        assert!(result.total_x_advance > 0);
+        assert!(result.glyphs.iter().any(|g| g.outline.as_ref().is_some_and(|p| !p.is_empty())));
     }
 }
