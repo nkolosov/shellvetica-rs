@@ -25,4 +25,5 @@ COPY --from=build /src/target/release/shellvetica /usr/local/bin/shellvetica
 COPY --from=build /src/web /app/web
 
 EXPOSE 8000
+ENTRYPOINT ["/usr/local/bin/shellvetica"]
 CMD ["--help"]
