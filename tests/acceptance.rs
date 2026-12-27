@@ -10,7 +10,7 @@ fn rejects_invalid_font_before_execution() {
 fn compare_with_harfbuzz(runtime: &Shellvetica, font_path: &str, source: &str) {
     let rust = runtime.shape(source).expect("RustyBuzz shaping");
     let output = Command::new("hb-shape")
-        .args(["--output-format=json", "--no-glyph-names", "--features=calt=1", font_path, source])
+        .args(["--output-format=json", "--no-glyph-names", "--single-par", "--features=calt=1", font_path, source])
         .output()
         .expect("hb-shape must be installed in the differential-test job");
     assert!(output.status.success(), "hb-shape failed: {}", String::from_utf8_lossy(&output.stderr));
