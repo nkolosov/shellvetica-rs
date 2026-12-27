@@ -11,7 +11,8 @@ fn original_font_smoke_test_when_path_is_supplied() {
     let Ok(path) = std::env::var("SHELLVETICA_FONT") else { return; };
     let bytes = std::fs::read(path).expect("read original Shellvetica font");
     let runtime = Shellvetica::from_bytes(bytes).expect("parse original Shellvetica font");
-    assert!(runtime.glyph_count() > 40_000);
-    let result = runtime.shape("$ ").expect("shape initial prompt");
+    assert_eq!(runtime.glyph_count(), 44_467);
+    let result = runtime.shape("$ help \\").expect("shape initial command");
     assert!(!result.glyphs.is_empty());
+    assert!(result.glyphs.iter().any(|g| g.name.is_some()));
 }
