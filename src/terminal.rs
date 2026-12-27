@@ -20,7 +20,7 @@ pub fn render(result: &ShapeResult, columns: u32, rows: u32) -> Result<String, S
         let cluster = (glyph.cluster as usize).min(result.source.len());
         let line = result.source[..cluster]
             .bytes()
-            .filter(|b| *b == b'\\n')
+            .filter(|b| *b == b'\n')
             .count();
         let line = line.min(line_count - 1);
         let x = line_x[line];
