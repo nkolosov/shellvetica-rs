@@ -1,52 +1,30 @@
-name: Rust checks
+name: Fast checks
 
 on:
   push:
-    branches: [master, main, 'feat/**', 'test/**']
+    branches: ['feat/**', 'test/**']
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: fast-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  fast-checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install HarfBuzz reference CLI
-        run: sudo apt-get update && sudo apt-get install -y libharfbuzz-bin
-      - name: Record HarfBuzz reference version
-        run: hb-shape --version
-      - name: Download original Shellvetica font for integration test
-        run: curl -fL 'https://eieio.games/shellvetica/Shellvetica.ttf?v=7b4e6ae7' -o /tmp/Shellvetica.ttf
-      - run: SHELLVETICA_FONT=/tmp/Shellvetica.ttf cargo test --all-targets
-      - run: cargo check --features wasm
-      - run: rustup target add wasm32-unknown-unknown
-      - run: cargo check --target wasm32-unknown-unknown --features wasm
-      - name: Install wasm-pack
-        uses: jetli/wasm-pack-action@v0.4.0
         with:
-          version: latest
-      - name: Build browser package
-        run: wasm-pack build --target web --out-dir web/pkg -- --features wasm
-      - name: Install Chromium smoke-test dependencies
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install Playwright and Chromium
-        run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
-      - name: Run browser renderer smoke test
-        run: |
-          cp /tmp/Shellvetica.ttf web/Shellvetica.ttf
-          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/shellvetica-http.log 2>&1 &
-          sleep 2
-          node web/smoke.test.mjs
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Check patch whitespace
+        run: git diff --check
+      - name: Validate Cargo metadata
+        run: cargo metadata --no-deps --format-version 1 > /dev/null
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
-      - name: Build Docker runtime image
-        run: docker build --target runtime --tag shellvetica-rs:ci .
-      - name: Upload runnable WebAssembly package
-        uses: actions/upload-artifact@v4
-        with:
-          name: shellvetica-web-wasm
-          path: web/pkg/
