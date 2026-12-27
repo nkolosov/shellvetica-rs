@@ -4,7 +4,7 @@
 use rustybuzz::ttf_parser::{Face as OutlineFace, GlyphId, OutlineBuilder};
 use rustybuzz::{Face, Feature, UnicodeBuffer};
 use serde::Serialize;
-use std::{fmt, fmt::Write as FmtWrite, str::FromStr};
+use std::{fmt, fmt::Write as FmtWrite, str::FromStr};\n\npub mod terminal;
 
 #[derive(Debug)]
 pub enum EngineError {
