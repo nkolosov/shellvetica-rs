@@ -30,7 +30,19 @@ The font file is not committed here. Load the original font locally in the web U
 
     cargo run --release -- --font ./Shellvetica-1.ttf --interactive
 
-Enter commands without the dollar prompt. The REPL appends each command to the same session using Shellvetica's actual Enter convention (space + backslash) and reshapes the entire session after every command.
+Enter commands without the dollar prompt. The REPL appends each command to the same persistent session buffer using Shellvetica's original Enter convention (space + backslash + newline), then reshapes the complete buffer after every command. A command containing an embedded line break is rejected rather than corrupting the session.
+
+The library exposes the same protocol through `Session`:
+
+```rust
+use shellvetica::{Session, Shellvetica};
+
+let mut session = Session::new();
+session.append_command("help")?;
+session.append_command("version")?;
+let result = session.shape(&engine)?;
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
 
 Shape a complete session:
 
@@ -38,7 +50,7 @@ Shape a complete session:
 
 Shape one string:
 
-    cargo run --release -- --font ./Shellvetica-1.ttf --text '$ help \'
+    cargo run --release -- --font ./Shellvetica-1.ttf --text '$ help \\'
 
 The CLI prints glyph names and IDs as a diagnostic trace. The shaping API additionally returns each glyph's TrueType outline (SVG path commands), advance, offset, cluster, and units-per-em. This lets frontends render the exact glyph sequence selected by RustyBuzz rather than reshaping the source text independently.
 
@@ -57,7 +69,7 @@ Open http://localhost:8000/web/, load the original font, and enter a session. Th
 - RustyBuzz is a Rust implementation of HarfBuzz, but exact parity with every browser/platform shaping configuration has not yet been established. Differential testing against Chrome remains necessary.
 - The CLI remains diagnostic-only; the browser UI can render actual glyph outlines returned by Rust/WASM.
 - Browser/Rust width comparison catches many configuration mismatches but does not compare browser-internal glyph IDs. Full cross-engine glyph-by-glyph parity is not exposed by standard browser APIs.
-- The original interaction convention is "$ " + command, then " \" (space and backslash) to submit. A literal newline is not a substitute.
+- The original interaction convention is "$ " + command, then " \\" (space and backslash) to submit. A literal newline is not a substitute.
 - The font author warns that long sessions (over roughly 20 lines) can exhaust shaping-engine memory.
 - This is a runtime/port of the original font program, not a clean-room reimplementation of Unix semantics.
 
