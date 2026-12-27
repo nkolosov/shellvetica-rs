@@ -1,0 +1,27 @@
+[package]
+name = "shellvetica-rs"
+version = "0.1.0"
+edition = "2021"
+description = "A glyph-rewriting finite-state shell inspired by Shellvetica"
+license = "MIT"
+
+[lib]
+name = "shellvetica"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "shellvetica"
+path = "src/main.rs"
+
+[features]
+default = []
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+wasm-bindgen = { version = "0.2", optional = true }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+panic = "abort"
