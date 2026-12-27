@@ -18,7 +18,7 @@ OPTIONS:
   --help             Show this help
 
 Shellvetica Enter convention: a space followed by backslash."#);
-
+}
 
 fn main() {
     let mut font = None;
@@ -66,12 +66,14 @@ fn main() {
         emit(&engine, &source);
     } else { repl(&engine); }
 }
+
 fn emit(engine: &Shellvetica, source: &str) {
     match engine.shape(source) {
         Ok(result) => { println!("glyphs: {}", result.glyph_count); println!("{}", result.glyph_stream); }
         Err(e) => { eprintln!("shaping failed: {e}"); process::exit(1); }
     }
 }
+
 fn repl(engine: &Shellvetica) {
     let stdin = io::stdin();
     let mut session = Session::new();
