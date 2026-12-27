@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Shellvetica-RS · WASM terminal</title>
+  <style>
+    :root{color-scheme:dark;font:15px ui-monospace,SFMono-Regular,Consolas,monospace;background:#101411;color:#d9e5d7}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
+    main{width:min(900px,100%);border:1px solid #35443a;border-radius:12px;overflow:hidden;background:#151c17;box-shadow:0 24px 80px #0008}
+    header{padding:14px 18px;background:#202b23;border-bottom:1px solid #35443a;display:flex;justify-content:space-between;gap:12px}
+    header b{color:#a7e3a8}#status{color:#9aa99b;font-size:12px}#screen{height:min(65vh,560px);overflow:auto;padding:20px;white-space:pre-wrap;line-height:1.55}
+    form{display:flex;border-top:1px solid #35443a;padding:14px;gap:10px}label{color:#8edb91;padding:10px 0}input{flex:1;min-width:0;background:#0e130f;border:1px solid #35443a;border-radius:6px;color:#e5f1e4;padding:10px;font:inherit;outline:none}input:focus{border-color:#8edb91}button{background:#294b31;color:#dff7df;border:0;border-radius:6px;padding:0 18px;font:inherit;cursor:pointer}small{display:block;color:#829184;padding:0 18px 14px}
+  </style>
+</head>
+<body><main><header><b>shellvetica-rs</b><span id="status">Loading WebAssembly…</span></header><div id="screen">Shellvetica-RS browser terminal
+The browser and CLI share the same Rust core.
+Type help to begin.
+</div><form id="form"><label id="prompt">/home/guest $</label><input id="command" autocomplete="off" autofocus spellcheck="false"><button>Run</button></form><small>Virtual filesystem only. Commands do not access your computer.</small></main>
+<script type="module">
+import init, { WasmShell } from './pkg/shellvetica.js';
+const status=document.querySelector('#status'),screen=document.querySelector('#screen'),form=document.querySelector('#form'),input=document.querySelector('#command'),prompt=document.querySelector('#prompt');
+let shell;
+try { await init(); shell=new WasmShell(); status.textContent='WASM ready'; prompt.textContent=shell.prompt().trimEnd(); }
+catch(e){status.textContent='Build WASM package to enable terminal'; screen.textContent+='\nBuild with: wasm-pack build --target web --features wasm --out-dir web/pkg\n';}
+form.addEventListener('submit',e=>{e.preventDefault();if(!shell)return;const cmd=input.value;screen.textContent+=`\n${prompt.textContent} ${cmd}\n`;const out=shell.execute(cmd);if(out!=='__SHELL_EXIT__')screen.textContent+=out;prompt.textContent=shell.prompt().trimEnd();input.value='';screen.scrollTop=screen.scrollHeight;input.focus();});
+</script></body></html>
