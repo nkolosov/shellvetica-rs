@@ -71,15 +71,15 @@ def main():
     binary, font = sys.argv[1:]
     common = [binary, "--font", font, "--interactive"]
 
-    rendered = run_in_pty(common, b"help\\n:q\\n")
-    assert b"\\x1b[2J\\x1b[H" in rendered, "TTY session was not redrawn"
-    assert b"\\x1b[38;2;" in rendered, "ANSI true-colour foreground missing"
+    rendered = run_in_pty(common, b"help\n:q\n")
+    assert b"\x1b[2J\x1b[H" in rendered, "TTY session was not redrawn"
+    assert b"\x1b[38;2;" in rendered, "ANSI true-colour foreground missing"
     assert "▀".encode() in rendered, "half-block raster output missing"
     assert b"glyphs:" not in rendered, "TTY unexpectedly fell back to glyph trace"
 
-    traced = run_in_pty(common + ["--trace"], b"help\\n:q\\n")
+    traced = run_in_pty(common + ["--trace"], b"help\n:q\n")
     assert b"glyphs:" in traced, "--trace did not force diagnostic output"
-    assert b"\\x1b[38;2;" not in traced, "--trace unexpectedly rendered ANSI graphics"
+    assert b"\x1b[38;2;" not in traced, "--trace unexpectedly rendered ANSI graphics"
 
     print("PTY smoke test passed: TTY raster rendering and --trace fallback")
 
