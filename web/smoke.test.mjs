@@ -36,7 +36,7 @@ try {
     return {
       pathCount: svg.querySelectorAll("path").length,
       compatibility: document.querySelector("#compat").textContent,
-      viewBox: svg.viewBox.baseVal,
+      viewBox: { width: svg.viewBox.baseVal.width, height: svg.viewBox.baseVal.height },
       bounds: { x:box.x, y:box.y, width:box.width, height:box.height }
     };
   });
