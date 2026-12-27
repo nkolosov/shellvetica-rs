@@ -122,7 +122,9 @@ fn display_result(result: &shellvetica::ShapeResult, trace: bool, clear: bool) {
                 print!("{image}");
                 println!(
                     "\x1b[0m[{} glyphs | {}×{} terminal raster]",
-                    result.glyph_count,\n                    columns,\n                    rows.saturating_sub(2) * 2
+                    result.glyph_count,
+                    columns,
+                    rows.saturating_sub(2) * 2
                 );
             }
             Err(error) => {
