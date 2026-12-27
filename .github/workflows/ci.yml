@@ -13,6 +13,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install HarfBuzz reference CLI
         run: sudo apt-get update && sudo apt-get install -y libharfbuzz-bin
+      - name: Record HarfBuzz reference version
+        run: hb-shape --version
       - name: Download original Shellvetica font for integration test
         run: curl -fL 'https://eieio.games/shellvetica/Shellvetica.ttf?v=7b4e6ae7' -o /tmp/Shellvetica.ttf
       - run: SHELLVETICA_FONT=/tmp/Shellvetica.ttf cargo test --all-targets
