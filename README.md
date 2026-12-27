@@ -82,6 +82,11 @@ Native tests and the original-font acceptance test:
 
 The CI acceptance job installs `hb-shape` and compares RustyBuzz against HarfBuzz's OpenType shaper for glyph IDs, clusters, advances, and offsets across several Shellvetica session samples. It uses the same original font and explicitly enables `calt=1`. The browser UI separately reports width parity for single-line samples; browser APIs do not expose the selected glyph IDs, so the browser comparison is not a glyph-by-glyph oracle.
 
+The full CI also builds the native CLI and drives the interactive REPL through a Linux pseudo-terminal (PTY). This verifies that TTY detection selects ANSI raster output, that the session redraws, and that `--trace` still forces diagnostic output:
+
+    cargo build --release --bin shellvetica
+    python3 tests/terminal_pty_smoke.py target/release/shellvetica ./Shellvetica-1.ttf
+
     cargo check --features wasm
 
 ## License
@@ -149,6 +154,6 @@ cargo run --release -- --font ./Shellvetica-1.ttf --interactive
 
 - Interactive TTY: clears and redraws the current accumulated Shellvetica session after each command.
 - Non-interactive stdout (pipes/files): prints the glyph diagnostic trace.
-- --trace: forces the diagnostic trace even in a terminal.
+- `--trace`: forces the diagnostic trace even in a terminal.
 - The raster is fitted to the current terminal dimensions. The renderer uses glyph advances, offsets, clusters, and original TrueType outlines returned by RustyBuzz.
 - ANSI true-colour support is required for the intended appearance. Terminals without it may show a monochrome or degraded image.

@@ -25,6 +25,10 @@ jobs:
         run: curl -fL 'https://eieio.games/shellvetica/Shellvetica.ttf?v=7b4e6ae7' -o /tmp/Shellvetica.ttf
       - name: Run Rust tests and HarfBuzz differential tests
         run: SHELLVETICA_FONT=/tmp/Shellvetica.ttf cargo test --all-targets
+      - name: Build native CLI for PTY smoke test
+        run: cargo build --release --bin shellvetica
+      - name: Test interactive terminal renderer through a PTY
+        run: python3 tests/terminal_pty_smoke.py target/release/shellvetica /tmp/Shellvetica.ttf
       - name: Check native WASM feature
         run: cargo check --features wasm
       - name: Install WebAssembly target
