@@ -1,0 +1,32 @@
+services:
+  # Interactive terminal runtime. The font stays on the host and is mounted read-only.
+  cli:
+    build:
+      context: .
+      target: runtime
+    image: shellvetica-rs:local
+    stdin_open: true
+    tty: true
+    volumes:
+      - ${SHELLVETICA_FONT:-./Shellvetica-1.ttf}:/fonts/Shellvetica.ttf:ro
+    command: ["--font", "/fonts/Shellvetica.ttf", "--interactive"]
+
+  # Browser UI with the RustyBuzz WebAssembly package prebuilt into the image.
+  web:
+    build:
+      context: .
+      target: runtime
+    image: shellvetica-rs:local
+    ports:
+      - "${SHELLVETICA_PORT:-8000}:8000"
+    command: ["python3", "-m", "http.server", "8000", "--bind", "0.0.0.0", "--directory", "/app"]
+
+  # Full native + HarfBuzz acceptance test suite.
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      target: test
+    volumes:
+      - ${SHELLVETICA_FONT:-./Shellvetica-1.ttf}:/fonts/Shellvetica.ttf:ro
+    command: ["cargo", "test", "--all-targets"]
