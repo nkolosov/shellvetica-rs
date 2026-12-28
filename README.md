@@ -63,6 +63,20 @@ When stdout is an interactive terminal, the CLI rasterizes the actual TrueType o
 
 Open http://localhost:8000/web/, load the original font, and enter a session. The page shows two independent renderings: browser-native shaping of the source buffer, and an SVG assembled from the actual glyph outlines and positions returned by Rust/WASM RustyBuzz. A width-parity check compares browser layout width with Rust's summed advances (1.5 px tolerance); this is a useful smoke check, not proof of full glyph-by-glyph parity.
 
+## Session scaling profiler
+
+The interactive CLI reshapes the complete accumulated source after every command. This is intentionally faithful to Shellvetica's execution model, but means the same earlier input is processed again on each turn. The total work across a session can therefore grow faster than the cost of one final shape.
+
+Use the profiler to measure the exact behavior of the original font on your machine:
+
+```sh
+SHELLVETICA_FONT=./Shellvetica-1.ttf cargo run --release --example session_profile -- 20 help
+```
+
+It appends one command at a time to a single `Session`, reshapes the whole buffer after each append, and prints CSV columns for command count, source bytes, glyph count, total advance, and shaping time. The default maximum is 20 commands. You can substitute another single-line command; the default is `help`.
+
+For peak resident memory, run it under an OS-level monitor (for example, `/usr/bin/time -v` on Linux). Increase the command limit cautiously: the original font's author warns that long sessions can exhaust shaping-engine memory. Do not treat 20 lines as a guaranteed safe limit or a formal GSUB limit.
+
 ## Compatibility and limitations
 
 - Execution depends on the exact original font file. A different version can produce different behavior.
